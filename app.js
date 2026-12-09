@@ -11,7 +11,12 @@ const statusEl = document.getElementById("status");
 const statusText = document.getElementById("statusText");
 
 let currentPdfUrl = null;
-let currentFile = null; // the uploaded contract, sent to the webhook with each question
+let currentFile = null; // the uploaded contract (indexed once by the ingestion webhook)
+
+// Indexing state of the current contract: "none" | "indexing" | "ready" | "failed".
+// The chat stays locked while indexing and after a failure.
+let ingestState = "none";
+let ingestToken = 0; // ignores results from an upload that was replaced or removed
 
 function isPdf(file) {
   return file && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
@@ -23,9 +28,20 @@ function formatSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-function setStatus(ready) {
-  statusEl.classList.toggle("ready", ready);
-  statusText.textContent = ready ? "Ready" : "Waiting for contract";
+const STATUS_TEXT = {
+  none: "Waiting for contract",
+  indexing: "Indexing contract…",
+  ready: "Ready",
+  failed: "Indexing failed",
+};
+
+function setStatus(state) {
+  ingestState = state;
+  statusEl.classList.toggle("ready", state === "ready");
+  statusEl.classList.toggle("indexing", state === "indexing");
+  statusEl.classList.toggle("failed", state === "failed");
+  statusText.textContent = STATUS_TEXT[state];
+  updateSendState();
 }
 
 function showPdf(file) {
@@ -49,8 +65,36 @@ function showPdf(file) {
   fileSubEl.textContent = `${formatSize(file.size)} · Uploaded just now`;
   removeFileBtn.hidden = false;
   uploadNewBtn.hidden = false;
-  setStatus(true);
 
+  ingestContract(file);
+}
+
+// Sends the PDF to the ingestion webhook once. The chat unlocks only on success.
+async function ingestContract(file) {
+  const token = ++ingestToken;
+  setStatus("indexing");
+
+  try {
+    if (!INGEST_WEBHOOK_URL) {
+      throw new Error(
+        "The ingestion webhook address isn't set up. Add INGEST_WEBHOOK_URL to config.js."
+      );
+    }
+    const formData = new FormData();
+    formData.append("data", file, file.name); // binary PDF, field name "data"
+    await postToWebhook(INGEST_WEBHOOK_URL, formData);
+  } catch (err) {
+    if (token !== ingestToken) return; // a newer upload (or removal) took over
+    setStatus("failed");
+    addMessage(
+      `Couldn't index "${file.name}". ${err.message} Use "Upload new PDF" to try again.`,
+      "bot error"
+    );
+    return;
+  }
+
+  if (token !== ingestToken) return;
+  setStatus("ready");
   const loadedMsg = addMessage(`Loaded "${file.name}". Ask me anything about it.`, "bot");
   loadPriorChat(file, loadedMsg);
 }
@@ -85,6 +129,7 @@ async function loadPriorChat(file, beforeEl) {
 
 function clearPdf() {
   priorChatToken++; // cancel any history load still in flight
+  ingestToken++; // ignore any indexing result still in flight
   if (currentPdfUrl) URL.revokeObjectURL(currentPdfUrl);
   currentPdfUrl = null;
   currentFile = null;
@@ -99,7 +144,7 @@ function clearPdf() {
   removeFileBtn.hidden = true;
   uploadNewBtn.hidden = true;
   fileInput.value = "";
-  setStatus(false);
+  setStatus("none");
 }
 
 fileInput.addEventListener("change", () => {
@@ -137,10 +182,14 @@ const sendBtn = document.getElementById("sendBtn");
 const messages = document.getElementById("messages");
 const suggestions = document.getElementById("suggestions");
 
-// n8n webhook that receives the contract + question and returns
-// { "response": string, "citation": string[], "reasoning": string }
-// The address lives in config.js, which is kept out of Git (see config.example.js).
-const WEBHOOK_URL = (window.APP_CONFIG && window.APP_CONFIG.WEBHOOK_URL) || "";
+// Two n8n webhooks; addresses live in config.js, which is kept out of Git (see config.example.js).
+// - Ingestion: receives the PDF once after upload (field "data") and indexes it.
+// - Chat: receives only the question (field "message") and returns
+//   { "response": string, "citation": string[], "reasoning": string }
+// The backend keeps one shared vector store, so only one contract is loaded at a time.
+const APP_CONFIG = window.APP_CONFIG || {};
+const INGEST_WEBHOOK_URL = APP_CONFIG.INGEST_WEBHOOK_URL || "";
+const CHAT_WEBHOOK_URL = APP_CONFIG.CHAT_WEBHOOK_URL || "";
 const REQUEST_TIMEOUT_MS = 120000; // contract analysis can take a while
 
 let isWaiting = false;
@@ -254,16 +303,14 @@ function parseAnswer(data) {
   };
 }
 
-async function askWebhook(file, question) {
-  const formData = new FormData();
-  formData.append("file", file, file.name);
-  formData.append("message", question);
-
+// POSTs form-data to a webhook with a timeout and readable error messages.
+// Resolves with whatever `readBody(res)` returns (it runs inside the same timeout).
+async function postToWebhook(url, formData, readBody = async () => {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const res = await fetch(WEBHOOK_URL, {
+    const res = await fetch(url, {
       method: "POST",
       body: formData, // the browser sets the multipart Content-Type automatically
       signal: controller.signal,
@@ -271,13 +318,7 @@ async function askWebhook(file, question) {
     if (!res.ok) {
       throw new Error(`The webhook returned an error (HTTP ${res.status}).`);
     }
-    let data;
-    try {
-      data = await res.json();
-    } catch {
-      throw new Error("The webhook response wasn't valid JSON.");
-    }
-    return parseAnswer(data);
+    return await readBody(res);
   } catch (err) {
     if (err.name === "AbortError") {
       throw new Error("The request timed out. Please try again.");
@@ -292,9 +333,25 @@ async function askWebhook(file, question) {
   }
 }
 
+// Sends only the question; the contract was already indexed at upload
+async function askWebhook(question) {
+  const formData = new FormData();
+  formData.append("message", question);
+
+  return postToWebhook(CHAT_WEBHOOK_URL, formData, async (res) => {
+    let data;
+    try {
+      data = await res.json();
+    } catch {
+      throw new Error("The webhook response wasn't valid JSON.");
+    }
+    return parseAnswer(data);
+  });
+}
+
 async function sendMessage(text) {
   text = text.trim();
-  if (!text || isWaiting) return;
+  if (!text || isWaiting || isChatLocked()) return;
 
   addMessage(text, "user");
   chatInput.value = "";
@@ -306,9 +363,9 @@ async function sendMessage(text) {
     return;
   }
 
-  if (!WEBHOOK_URL) {
+  if (!CHAT_WEBHOOK_URL) {
     addMessage(
-      "The webhook address isn't set up. Copy config.example.js to config.js and add your n8n webhook URL.",
+      "The chat webhook address isn't set up. Copy config.example.js to config.js and add CHAT_WEBHOOK_URL.",
       "bot error"
     );
     updateSendState();
@@ -321,7 +378,7 @@ async function sendMessage(text) {
   const contractName = ChatStore.contractNameFromFile(currentFile); // as of when the question was asked
 
   try {
-    const answer = await askWebhook(currentFile, text);
+    const answer = await askWebhook(text);
     typing.remove();
     addAnswer(answer);
     // Save in the background; never blocks or affects the chat (errors are logged quietly)
@@ -363,9 +420,24 @@ function autoResize() {
   chatInput.style.height = chatInput.scrollHeight + "px";
 }
 
+// Locked while the contract is being indexed, or after indexing failed
+function isChatLocked() {
+  return ingestState === "indexing" || ingestState === "failed";
+}
+
 function updateSendState() {
-  sendBtn.disabled = isWaiting || chatInput.value.trim() === "";
-  suggestions.querySelectorAll(".chip").forEach((chip) => (chip.disabled = isWaiting));
+  const locked = isChatLocked();
+  chatInput.disabled = locked;
+  chatInput.placeholder =
+    ingestState === "indexing"
+      ? "Indexing contract…"
+      : ingestState === "failed"
+        ? "Upload the contract again to continue"
+        : "Type your question…";
+  sendBtn.disabled = isWaiting || locked || chatInput.value.trim() === "";
+  suggestions
+    .querySelectorAll(".chip")
+    .forEach((chip) => (chip.disabled = isWaiting || locked));
 }
 
 chatInput.addEventListener("input", () => {

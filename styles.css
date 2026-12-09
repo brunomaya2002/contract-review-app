@@ -258,6 +258,11 @@ body {
   background: var(--navy-200);
 }
 .status.ready .status-dot { background: var(--orange-400); }
+.status.indexing .status-dot { background: var(--orange-400); animation: status-pulse 1.2s ease-in-out infinite; }
+.status.failed .status-dot { background: #f97066; }
+@keyframes status-pulse {
+  50% { opacity: 0.3; }
+}
 
 .messages {
   flex: 1;
@@ -414,6 +419,11 @@ body {
 .chat-form textarea:focus {
   border-color: var(--orange-400);
   box-shadow: 0 0 0 3px rgba(242, 140, 56, 0.2);
+}
+.chat-form textarea:disabled {
+  background: var(--surface-alt);
+  color: var(--muted);
+  cursor: not-allowed;
 }
 .chat-form .btn-primary { min-height: 48px; padding: 0 20px; }
 
@@ -787,7 +797,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .modal[open], .message { animation: none; }
   .spinner { animation-duration: 1.6s; }
-  .skeleton { animation: none; }
+  .skeleton, .status.indexing .status-dot { animation: none; }
 }
 
 /* ---------- Narrow screens: stack the panels ---------- */

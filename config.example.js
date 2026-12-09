@@ -1,8 +1,10 @@
 // Copy this file to config.js and fill in your own values.
 // config.js is listed in .gitignore, so your real settings stay on your computer.
 window.APP_CONFIG = {
-  // n8n webhook that answers contract questions
-  WEBHOOK_URL: "https://YOUR-N8N-INSTANCE/webhook/YOUR-WEBHOOK-ID",
+  // n8n webhook that indexes the PDF once, right after upload (field "data")
+  INGEST_WEBHOOK_URL: "https://YOUR-N8N-INSTANCE/webhook/YOUR-INGEST-WEBHOOK-ID",
+  // n8n webhook that answers each question (field "message")
+  CHAT_WEBHOOK_URL: "https://YOUR-N8N-INSTANCE/webhook/YOUR-CHAT-WEBHOOK-ID",
 
   // Supabase project URL and its publishable (anon) key.
   // Find both in Supabase: Project Settings → API Keys.
