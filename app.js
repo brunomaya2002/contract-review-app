@@ -51,10 +51,40 @@ function showPdf(file) {
   uploadNewBtn.hidden = false;
   setStatus(true);
 
-  addMessage(`Loaded "${file.name}". Ask me anything about it.`, "bot");
+  const loadedMsg = addMessage(`Loaded "${file.name}". Ask me anything about it.`, "bot");
+  loadPriorChat(file, loadedMsg);
+}
+
+// If this contract was discussed before, show that saved conversation
+// above the "Loaded" message. Failures are logged quietly.
+let priorChatToken = 0;
+async function loadPriorChat(file, beforeEl) {
+  const token = ++priorChatToken;
+  const contractName = ChatStore.contractNameFromFile(file);
+  let rows;
+  try {
+    rows = await ChatStore.listMessages(contractName);
+  } catch (err) {
+    console.warn("[Chat history] Could not load previous messages:", err);
+    return;
+  }
+  // Ignore if another contract was loaded (or this one removed) meanwhile
+  if (token !== priorChatToken || currentFile !== file || !rows.length) return;
+
+  const fragment = document.createDocumentFragment();
+  const count = rows.length === 1 ? "1 question" : `${rows.length} questions`;
+  fragment.appendChild(createDivider(`Previous conversation · ${count}`));
+  rows.forEach((row) => {
+    fragment.appendChild(createMessageElement(row.question, "user"));
+    fragment.appendChild(createAnswerElement(ChatStore.toAnswer(row)));
+  });
+  fragment.appendChild(createDivider("Now"));
+  messages.insertBefore(fragment, beforeEl.isConnected ? beforeEl : null);
+  scrollToBottom();
 }
 
 function clearPdf() {
+  priorChatToken++; // cancel any history load still in flight
   if (currentPdfUrl) URL.revokeObjectURL(currentPdfUrl);
   currentPdfUrl = null;
   currentFile = null;
@@ -119,10 +149,25 @@ function scrollToBottom() {
   messages.scrollTop = messages.scrollHeight;
 }
 
-function addMessage(text, sender) {
+// Builds a chat bubble (shared by the live chat and the history panel)
+function createMessageElement(text, sender) {
   const div = document.createElement("div");
   div.className = `message ${sender}`;
   div.textContent = text; // textContent avoids injecting HTML
+  return div;
+}
+
+// A small centered label between groups of messages
+function createDivider(text) {
+  const div = document.createElement("div");
+  div.className = "chat-divider";
+  div.setAttribute("role", "separator");
+  div.textContent = text;
+  return div;
+}
+
+function addMessage(text, sender) {
+  const div = createMessageElement(text, sender);
   messages.appendChild(div);
   scrollToBottom();
   return div;
@@ -138,8 +183,9 @@ function showTyping() {
   return div;
 }
 
-// Renders the webhook's answer: response text, then citations and reasoning beneath it
-function addAnswer({ response, citation, reasoning }) {
+// Builds an answer bubble: response text, then citations and reasoning beneath it
+// (shared by the live chat and the history panel)
+function createAnswerElement({ response, citation, reasoning }) {
   const wrap = document.createElement("div");
   wrap.className = "message bot answer";
 
@@ -184,7 +230,11 @@ function addAnswer({ response, citation, reasoning }) {
     wrap.appendChild(section);
   }
 
-  messages.appendChild(wrap);
+  return wrap;
+}
+
+function addAnswer(answer) {
+  messages.appendChild(createAnswerElement(answer));
   scrollToBottom();
 }
 
@@ -268,11 +318,18 @@ async function sendMessage(text) {
   isWaiting = true;
   updateSendState();
   const typing = showTyping();
+  const contractName = ChatStore.contractNameFromFile(currentFile); // as of when the question was asked
 
   try {
     const answer = await askWebhook(currentFile, text);
     typing.remove();
     addAnswer(answer);
+    // Save in the background; never blocks or affects the chat (errors are logged quietly)
+    try {
+      ChatStore.saveExchange({ contractName, question: text, answer });
+    } catch (saveErr) {
+      console.warn("[Chat history] Could not save message:", saveErr);
+    }
   } catch (err) {
     typing.remove();
     addMessage(err.message, "bot error");

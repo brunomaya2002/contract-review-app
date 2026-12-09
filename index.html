@@ -37,6 +37,16 @@
         Upload new PDF
       </label>
 
+      <button type="button" class="btn btn-ghost" id="historyBtn" aria-haspopup="dialog" aria-controls="historyDialog">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3v5h5"/>
+          <path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/>
+          <path d="M12 7v5l3 3"/>
+        </svg>
+        Chat history
+      </button>
+
       <button type="button" class="btn btn-ghost" id="feedbackBtn" aria-haspopup="dialog" aria-controls="feedbackDialog">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -226,9 +236,51 @@
     </div>
   </dialog>
 
-  <!-- config.js holds the private webhook address and is not uploaded to GitHub -->
+  <!-- Chat history modal -->
+  <dialog class="modal modal-wide" id="historyDialog" aria-labelledby="historyTitle">
+    <div class="modal-header">
+      <div class="modal-header-main">
+        <button type="button" class="icon-btn back-btn" id="historyBack" aria-label="Back to all contracts" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <div class="modal-title">
+          <h2 id="historyTitle">Chat history</h2>
+          <p class="modal-sub" id="historySub">Past conversations, grouped by contract.</p>
+        </div>
+      </div>
+      <button type="button" class="icon-btn" id="historyClose" aria-label="Close chat history">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="history-body" id="historyBody">
+      <!-- Loading / empty / error states are rendered here -->
+      <div class="history-state" id="historyState" aria-live="polite"></div>
+
+      <!-- List of contracts -->
+      <ul class="history-list" id="historyList" aria-label="Contracts with chat history" hidden></ul>
+
+      <!-- One contract's conversation (reuses the chat's message styles) -->
+      <div class="history-conversation" id="historyConversation" hidden>
+        <div class="messages history-messages" id="historyMessages"></div>
+        <p class="history-note">To keep asking about this contract, upload the same PDF again. Its earlier questions will appear in the chat.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- config.js holds private settings (webhook URL, Supabase URL + publishable key) and is not uploaded to GitHub -->
   <script src="config.js"></script>
+  <script src="supabase-client.js"></script>
+  <script src="chat-store.js"></script>
   <script src="app.js"></script>
   <script src="feedback.js"></script>
+  <script src="history.js"></script>
 </body>
 </html>

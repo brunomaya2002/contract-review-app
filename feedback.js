@@ -1,7 +1,7 @@
 // ===================== Feedback form =====================
 // Opens from the navbar's "Feedback" button in a modal <dialog>.
-// Submissions currently go to a MOCK handler (see submitFeedback below);
-// replace that one function when connecting Supabase.
+// Valid submissions are inserted into the Supabase `feedback` table
+// (public INSERT only; see submitFeedback below).
 (() => {
   const dialog = document.getElementById("feedbackDialog");
   const openBtn = document.getElementById("feedbackBtn");
@@ -35,21 +35,11 @@
   let isSubmitting = false; // blocks duplicate submissions and closing mid-request
   let hasAttempted = false; // show errors live only after the first submit attempt
 
-  // ---------- Mock submit (temporary) ----------
-  // Simulates a network request. Add ?mockFeedback=fail to the page URL
-  // to test the error state.
+  // ---------- Submit to Supabase ----------
+  // Inserts one row into `feedback`. Throws on any failure (network,
+  // missing config, or the database rejecting the row).
   function submitFeedback(payload) {
-    const shouldFail = new URLSearchParams(window.location.search).get("mockFeedback") === "fail";
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        if (shouldFail) {
-          reject(new Error("Mock submission failed"));
-        } else {
-          console.info("[Feedback mock] Would submit:", payload);
-          resolve({ ok: true });
-        }
-      }, 1200);
-    });
+    return SupabaseDB.insert("feedback", payload);
   }
 
   // ---------- Validation ----------
@@ -71,7 +61,7 @@
     let firstInvalid = null;
 
     const rating = getRating();
-    const ratingMsg = rating ? "" : "Please choose a rating from 1 to 5.";
+    const ratingMsg = Number.isInteger(rating) && rating >= 1 && rating <= 5 ? "" : "Please choose a rating from 1 to 5.";
     setError(ratingError, ratingMsg, ratingInputs);
     ratingGroup.classList.toggle("invalid", Boolean(ratingMsg));
     if (ratingMsg) firstInvalid = ratingInputs[0];
@@ -197,12 +187,12 @@
       return;
     }
 
+    // Column names match the `feedback` table; created_at is set by the database
     const payload = {
       rating: getRating(),
-      comment: comment.value.trim(),
-      name: nameInput.value.trim() || null,
+      feedback: comment.value.trim(),
+      name: nameInput.value.trim().slice(0, 100) || null,
       email: email.value.trim() || null,
-      submittedAt: new Date().toISOString(),
     };
 
     setLoading(true);
@@ -212,6 +202,7 @@
       if (dialog.open) showSuccess();
       else resetForm(); // dialog was closed some other way while sending
     } catch (err) {
+      console.warn("[Feedback] Could not save feedback:", err);
       setLoading(false);
       showSubmitError();
     }

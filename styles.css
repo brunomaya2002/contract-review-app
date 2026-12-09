@@ -643,9 +643,151 @@ body {
 .success-title { margin: 0; font-size: 19px; font-weight: 700; outline: none; }
 .success-text { margin: 6px 0 16px; max-width: 360px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 
+/* ---------- Chat divider ("Previous conversation", etc.) ---------- */
+.chat-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.chat-divider::before,
+.chat-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ---------- Chat history modal ---------- */
+.modal-wide {
+  width: min(720px, calc(100vw - 32px));
+  height: min(720px, calc(100vh - 32px));
+  overflow: hidden;
+}
+.modal-wide[open] {
+  display: flex;
+  flex-direction: column;
+}
+.modal-wide .modal-header { flex-shrink: 0; }
+.modal-header-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.modal-title { min-width: 0; }
+.modal-title h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.back-btn { margin: -8px 0 -8px -10px; }
+
+.history-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--surface-alt);
+}
+.history-state { padding: 20px; }
+
+/* Contract list */
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.history-item:hover { border-color: var(--orange-400); background: var(--orange-50); }
+.history-item:focus-visible { outline: 3px solid var(--orange-400); outline-offset: 2px; }
+.history-item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.history-item-name {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-item-meta { font-size: 13px; color: var(--muted); }
+.history-item-chevron { display: flex; color: var(--muted); flex-shrink: 0; }
+
+/* Conversation */
+.history-messages {
+  flex: none;
+  overflow: visible;
+  min-height: 0;
+}
+.history-note {
+  margin: 0;
+  padding: 0 18px 20px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Empty + error states */
+.history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 56px 16px;
+}
+.history-empty .drop-sub { max-width: 340px; }
+.history-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 8px;
+}
+.history-error .form-alert { width: 100%; }
+
+/* Skeleton loading */
+.skeleton-group { display: flex; flex-direction: column; gap: 10px; }
+.skeleton {
+  border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--border-soft) 0%, var(--surface) 50%, var(--border-soft) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+.skeleton-row { height: 64px; }
+.skeleton-left,
+.skeleton-right { height: 52px; width: 70%; border-radius: 14px; }
+.skeleton-left { align-self: flex-start; }
+.skeleton-right { align-self: flex-end; width: 45%; }
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal[open], .message { animation: none; }
   .spinner { animation-duration: 1.6s; }
+  .skeleton { animation: none; }
 }
 
 /* ---------- Narrow screens: stack the panels ---------- */
