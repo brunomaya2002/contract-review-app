@@ -46,7 +46,11 @@ function setStatus(state) {
 
 function showPdf(file) {
   if (!isPdf(file)) {
-    dropError.textContent = "That file isn't a PDF. Please choose a .pdf contract.";
+    const notPdf = "That file isn't a PDF. Please choose a .pdf contract.";
+    // The drop zone (and its error line) is hidden while a contract is shown,
+    // so report the problem in the chat instead
+    if (dropZone.hidden) addMessage(notPdf, "bot error");
+    else dropError.textContent = notPdf;
     return;
   }
   dropError.textContent = "";
@@ -164,6 +168,19 @@ fileInput.addEventListener("change", () => {
     dropZone.classList.remove("dragover");
   })
 );
+// The drop zone and "Upload new PDF" open the file picker by mouse or keyboard
+function openFilePicker() {
+  fileInput.click();
+}
+dropZone.addEventListener("click", openFilePicker);
+dropZone.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    openFilePicker();
+  }
+});
+uploadNewBtn.addEventListener("click", openFilePicker);
+
 dropZone.addEventListener("drop", (e) => {
   const file = e.dataTransfer.files[0];
   if (file) showPdf(file);
@@ -225,6 +242,7 @@ function addMessage(text, sender) {
 function showTyping() {
   const div = document.createElement("div");
   div.className = "message bot typing";
+  div.setAttribute("role", "status"); // so screen readers announce it
   div.setAttribute("aria-label", "Assistant is typing");
   div.innerHTML = "<span></span><span></span><span></span>";
   messages.appendChild(div);

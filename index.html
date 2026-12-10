@@ -21,13 +21,13 @@
         </svg>
       </div>
       <div class="brand-text">
-        <span class="brand-name">Contract Review</span>
+        <h1 class="brand-name">Contract Review</h1>
         <span class="brand-tagline">Upload a contract and ask questions about it</span>
       </div>
     </div>
 
     <div class="topbar-actions">
-      <label class="btn btn-ghost" for="fileInput" id="uploadNewBtn" hidden>
+      <button type="button" class="btn btn-ghost" id="uploadNewBtn" hidden>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -35,7 +35,7 @@
           <line x1="12" y1="3" x2="12" y2="15"/>
         </svg>
         Upload new PDF
-      </label>
+      </button>
 
       <button type="button" class="btn btn-ghost" id="historyBtn" aria-haspopup="dialog" aria-controls="historyDialog">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -76,7 +76,8 @@
 
       <div class="contract-body">
         <!-- Empty state / upload area -->
-        <label class="drop-zone" id="dropZone" for="fileInput">
+        <div class="drop-zone" id="dropZone" role="button" tabindex="0"
+             aria-label="Upload a PDF contract: drag and drop, or press Enter to browse your files">
           <div class="drop-icon" aria-hidden="true">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                  stroke-linecap="round" stroke-linejoin="round">
@@ -89,7 +90,7 @@
           <p class="drop-title">Drag &amp; drop your contract here</p>
           <p class="drop-sub">or <span class="link">browse your files</span> · PDF only</p>
           <p class="drop-error" id="dropError" role="alert"></p>
-        </label>
+        </div>
 
         <!-- PDF preview (browser's built-in viewer scrolls on its own) -->
         <iframe id="pdfViewer" class="pdf-viewer" title="Contract preview" hidden></iframe>
@@ -100,7 +101,7 @@
     <section class="panel chat-panel" aria-label="Chat">
       <div class="chat-header">
         <div class="chat-title">
-          <span class="chat-heading">Ask about this contract</span>
+          <h2 class="chat-heading">Ask about this contract</h2>
           <span class="chat-sub">Answers cite the uploaded contract</span>
         </div>
         <span class="status" id="status">

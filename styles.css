@@ -17,7 +17,7 @@
 
   --green-700: #0D720A; --green-500: #13A10E; --green-200: #92D490; --green-50: #E7F6E7;
   --red-700:   #942528; --red-500:   #D13438; --red-200:   #EAA2A3; --red-50:   #FAEBEB;
-  --yellow-800:#B36800; --yellow-500:#FFAA33; --yellow-200:#FFE3BD; --yellow-50:#FFF9F0;
+  --yellow-900:#8F5200; --yellow-800:#B36800; --yellow-500:#FFAA33; --yellow-200:#FFE3BD; --yellow-50:#FFF9F0;
   --orange-800:#B33300; --orange-500:#FF4405; --orange-200:#FFD3C2; --orange-50:#FFF4F0;
 
   --white: #FFFFFF;
@@ -61,7 +61,7 @@
   /* Status */
   --success-bg: var(--green-50);  --success-border: var(--green-200);  --success-text: var(--green-700);  --success-dot: var(--green-500);
   --danger-bg:  var(--red-50);    --danger-border:  var(--red-200);    --danger-text:  var(--red-700);    --danger-dot:  var(--red-500);
-  --warning-bg: var(--yellow-50); --warning-border: var(--yellow-200); --warning-text: var(--yellow-800); --warning-dot: var(--yellow-500);
+  --warning-bg: var(--yellow-50); --warning-border: var(--yellow-200); --warning-text: var(--yellow-900); --warning-dot: var(--yellow-500);
 
   /* Accent: the signature detail (brand mark + citations only) */
   --accent:         var(--orange-500);
@@ -146,7 +146,7 @@ body {
 .chip:focus-visible,
 .icon-btn:focus-visible,
 .history-item:focus-visible,
-.drop-zone:focus-within,
+.drop-zone:focus-visible,
 .rating input:focus-visible + label {
   outline: 2px solid var(--border-focus);
   outline-offset: 2px;
@@ -230,6 +230,7 @@ body {
 }
 .brand-text { display: flex; flex-direction: column; min-width: 0; }
 .brand-name {
+  margin: 0;
   font-size: var(--text-section);
   line-height: var(--leading-section);
   font-weight: var(--weight-semibold);
@@ -390,6 +391,7 @@ body {
 }
 .chat-title { display: flex; flex-direction: column; min-width: 0; }
 .chat-heading {
+  margin: 0;
   font-size: var(--text-section);
   line-height: var(--leading-section);
   font-weight: var(--weight-semibold);
@@ -620,7 +622,7 @@ body {
   background: var(--bg-surface);
   box-shadow: var(--shadow-xs);
   resize: none;
-  outline: none;
+  outline: 2px solid transparent;
   transition: border-color var(--duration-fast) var(--ease-out),
               box-shadow var(--duration-fast) var(--ease-out);
 }
@@ -777,7 +779,7 @@ body {
   line-height: var(--leading-body);
   color: var(--text-primary);
   background: var(--bg-surface);
-  outline: none;
+  outline: 2px solid transparent;
   transition: border-color var(--duration-fast) var(--ease-out),
               box-shadow var(--duration-fast) var(--ease-out);
 }
@@ -839,6 +841,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .rating-word {
+  overflow-wrap: anywhere;
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   color: var(--text-secondary);
@@ -883,6 +886,8 @@ body {
 .btn.is-loading .spinner { display: inline-block; }
 .btn-primary.is-loading:disabled {
   background: var(--brand);
+  border-color: transparent;
+  box-shadow: var(--shadow-xs);
   color: var(--text-inverse);
   opacity: 0.85;
   cursor: progress;
