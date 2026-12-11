@@ -76,5 +76,44 @@ const ChatStore = (() => {
     };
   }
 
-  return { contractNameFromFile, saveExchange, listContracts, listMessages, toAnswer, MAX_MESSAGES_PER_CONTRACT };
+  // ---------- Download Responses ----------
+  const PAGE_SIZE = 1000; // Supabase returns at most 1000 rows per request
+
+  // How many responses are saved in total
+  function countResponses() {
+    return SupabaseDB.count(TABLE);
+  }
+
+  // The most recent `limit` responses (or all when limit is null), fetched
+  // newest first and returned oldest first, without id or created_at
+  async function listRecentResponses(limit) {
+    const rows = [];
+    while (limit === null || rows.length < limit) {
+      const take = limit === null ? PAGE_SIZE : Math.min(PAGE_SIZE, limit - rows.length);
+      const page = await SupabaseDB.select(
+        TABLE,
+        `select=question,response,citation,reasoning&order=created_at.desc,id.desc&limit=${take}&offset=${rows.length}`
+      );
+      if (!Array.isArray(page)) break;
+      rows.push(...page);
+      if (page.length < take) break; // no more rows
+    }
+    return rows.reverse().map((row) => ({
+      question: row.question || "",
+      response: row.response || "",
+      citation: cleanCitations(row.citation),
+      reasoning: typeof row.reasoning === "string" ? row.reasoning.trim() : "",
+    }));
+  }
+
+  return {
+    contractNameFromFile,
+    saveExchange,
+    listContracts,
+    listMessages,
+    toAnswer,
+    countResponses,
+    listRecentResponses,
+    MAX_MESSAGES_PER_CONTRACT,
+  };
 })();

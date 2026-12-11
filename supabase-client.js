@@ -31,7 +31,7 @@ const SupabaseDB = (() => {
   }
   const isConfigured = Boolean(baseUrl && apiKey && !privileged);
 
-  async function request(path, { method = "GET", body, prefer } = {}) {
+  async function request(path, { method = "GET", body, prefer, countOnly = false } = {}) {
     if (!isConfigured) throw new Error("Supabase is not configured.");
 
     const headers = { apikey: apiKey, Accept: "application/json" };
@@ -61,6 +61,12 @@ const SupabaseDB = (() => {
         err.status = res.status;
         throw err;
       }
+      if (countOnly) {
+        // PostgREST reports the total in the Content-Range header, e.g. "*/42"
+        const total = Number((res.headers.get("content-range") || "").split("/")[1]);
+        if (!Number.isInteger(total) || total < 0) throw new Error("Supabase didn't return a row count.");
+        return total;
+      }
       return text ? JSON.parse(text) : null;
     } catch (err) {
       if (err.name === "AbortError") throw new Error("Supabase request timed out.");
@@ -76,5 +82,7 @@ const SupabaseDB = (() => {
     insert: (table, row) => request(table, { method: "POST", body: row, prefer: "return=minimal" }),
     // query is a PostgREST query string, e.g. "select=a,b&order=created_at.desc&limit=50"
     select: (table, query) => request(`${table}?${query}`),
+    // Number of rows the public key can read (no rows are downloaded)
+    count: (table) => request(`${table}?select=id`, { method: "HEAD", prefer: "count=exact", countOnly: true }),
   };
 })();
